@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,7 +18,15 @@ import (
 // connection to handler, emulating the kitty side of the protocol.
 func startFakeKitty(t *testing.T, handler func(conn net.Conn, rd *bufio.Reader) error) string {
 	t.Helper()
-	socket := filepath.Join(t.TempDir(), "kitty-sock")
+	// Keep the socket path short: macOS sockaddr_un.sun_path is limited to
+	// 104 bytes including the NUL terminator, and t.TempDir() embeds the full
+	// test name, which overflows under Nix build directories.
+	dir, err := os.MkdirTemp("", "sk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "s")
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
